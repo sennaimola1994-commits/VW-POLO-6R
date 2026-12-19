@@ -15,7 +15,7 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
-import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -25,23 +25,20 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 private val BG = 0xFF0A0B0D.toInt()
-private val CARD = 0xFF12151A.toInt()
-private val LINE = 0xFF2A2F36.toInt()
 private val RED = 0xFFFF3B30.toInt()
-private val RED_SOFT = 0x8CFF3B30.toInt()
 private val RED_TEXT = 0xFFFF6B5E.toInt()
 private val WHITE = 0xFFF4F5F6.toInt()
 private val SOFT = 0xFFC4C9CF.toInt()
 private val MUTED = 0xFF9AA3AD.toInt()
 private val ORANGE = 0xFFFFA24A.toInt()
-private val GREEN = 0xFF4ADE80.toInt()
+private val DARK_TEXT = 0xFF1A0F05.toInt()
 
 class MainActivity : AppCompatActivity() {
 
     private class Sensor(val view: View, val value: TextView, val status: TextView, val bar: BarView)
 
     private val elm = Elm()
-    @Volatile private var session = 0 // новый start()/disconnect()/onDestroy() обнуляют старый опрос
+    @Volatile private var session = 0 // новый start()/disconnect()/onDestroy() останавливают старый опрос
     private var connected = false
     private var inChooser = false
     private var picked: BluetoothDevice? = null
@@ -51,29 +48,30 @@ class MainActivity : AppCompatActivity() {
     private lateinit var oilChip: TextView
     private lateinit var volt: Sensor
     private lateinit var cool: Sensor
+    private lateinit var pill: LinearLayout
     private lateinit var pillText: TextView
     private lateinit var pillDot: View
     private lateinit var errorText: TextView
-    private lateinit var mainBtn: Button
+    private lateinit var mainBtn: LinearLayout
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Экран не гаснет, пока приложение открыто
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // экран не гаснет
         mainView = buildMain()
         showMain()
     }
 
     // ---------- вспомогательные ----------
 
-    private fun rounded(fill: Int, stroke: Int? = null, radius: Int = 20, strokeDp: Int = 1) =
-        GradientDrawable().apply {
-            setColor(fill)
-            cornerRadius = dp(radius).toFloat()
-            if (stroke != null) setStroke(dp(strokeDp), stroke)
-        }
+    /** Ставит фон-«скин» и отступы (с запасом под свечение). */
+    private fun <T : View> T.skin(kind: Kind, padX: Int, padY: Int = padX, radius: Float = 20f, strong: Boolean = false): T {
+        val inset = if (SkinDrawable.glows(kind)) dp(6) else 0
+        background = SkinDrawable(resources.displayMetrics.density, kind, radius, strong)
+        setPadding(dp(padX) + inset, dp(padY) + inset, dp(padX) + inset, dp(padY) + inset)
+        return this
+    }
 
     private fun tv(text: String, sp: Int, color: Int, bold: Boolean = false) = TextView(this).apply {
         this.text = text
@@ -85,11 +83,10 @@ class MainActivity : AppCompatActivity() {
     private fun lp(w: Int, h: Int, top: Int = 0, weight: Float = 0f) =
         LinearLayout.LayoutParams(w, h, weight).apply { topMargin = dp(top) }
 
-    private fun column(pad: Int, bg: GradientDrawable? = null) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
-        if (bg != null) background = bg
-    }
+    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+    private fun icon(kind: Int, color: Int, size: Int = 20) = IconView(this, kind, color)
+        .apply { layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)) }
 
     // ---------- главный экран ----------
 
@@ -107,39 +104,35 @@ class MainActivity : AppCompatActivity() {
             addView(tv(lo, 12, MUTED), lp(0, WRAP_CONTENT, weight = 1f))
             addView(tv(hi, 12, MUTED))
         }
-        val card = column(16, rounded(CARD, RED_SOFT)).apply {
+        val card = column().apply {
             addView(tv(label, 15, SOFT))
-            addView(valueRow, lp(WRAP_CONTENT, WRAP_CONTENT, top = 8))
-            addView(status, lp(WRAP_CONTENT, WRAP_CONTENT, top = 4))
-            addView(bar, lp(MATCH_PARENT, dp(14), top = 12))
+            addView(valueRow, lp(WRAP_CONTENT, WRAP_CONTENT, top = 6))
+            addView(status, lp(WRAP_CONTENT, WRAP_CONTENT, top = 2))
+            addView(bar, lp(MATCH_PARENT, dp(14), top = 10))
             addView(range)
-        }
+        }.skin(Kind.CARBON, 12)
         return Sensor(card, value, status, bar)
     }
 
-    private fun miniCard(label: String, value: String): View =
-        column(14, rounded(CARD, RED_SOFT)).apply {
-            addView(tv(label, 13, MUTED))
-            addView(tv(value, 22, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 4))
-        }
+    private fun miniCard(label: String, value: String): View = column().apply {
+        addView(tv(label, 13, MUTED))
+        addView(tv(value, 22, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 2))
+    }.skin(Kind.CARBON, 10)
 
     private fun buildMain(): View {
-        // шапка
-        val titles = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        // шапка: название и индикатор адаптера
+        val titles = column().apply {
             addView(tv("Polo OBD", 22, WHITE, true))
             addView(tv("VW Polo 6R · 1.6 TDI", 13, MUTED))
         }
-        pillDot = View(this).apply { background = rounded(MUTED, radius = 8) }
+        pillDot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(MUTED) } }
         pillText = tv("Не подключено", 13, WHITE, true)
-        val pill = LinearLayout(this).apply {
+        pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(7), dp(14), dp(7))
-            background = rounded(CARD, LINE, 20)
             addView(pillDot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { rightMargin = dp(8) })
             addView(pillText)
-        }
+        }.skin(Kind.DARK, 14, 7)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -149,11 +142,26 @@ class MainActivity : AppCompatActivity() {
 
         errorText = tv("", 13, RED_TEXT).apply { visibility = View.GONE }
 
+        // логотип и контур машины (картинки из res/drawable-nodpi)
+        val art = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(
+                ImageView(this@MainActivity).apply { setImageResource(R.drawable.vw_logo); scaleType = ImageView.ScaleType.FIT_CENTER },
+                lp(dp(52), dp(52), top = 6)
+            )
+            addView(
+                ImageView(this@MainActivity).apply { setImageResource(R.drawable.car_art); scaleType = ImageView.ScaleType.FIT_CENTER },
+                lp(0, dp(150), weight = 1f)
+            )
+        }
+
         // карточка масла со спидометром
         gauge = GaugeView(this)
         oilChip = tv("Нет данных", 13, WHITE, true).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
-            background = rounded(0xFF1A0F10.toInt(), RED, 14)
+            background = GradientDrawable().apply {
+                setColor(0xFF1A0F10.toInt()); setStroke(dp(1), RED); cornerRadius = dp(14).toFloat()
+            }
         }
         val oilHead = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -161,46 +169,45 @@ class MainActivity : AppCompatActivity() {
             addView(tv("Масло", 15, SOFT), lp(0, WRAP_CONTENT, weight = 1f))
             addView(oilChip)
         }
-        val oilCard = column(16, rounded(0xFF14171B.toInt(), LINE, 24)).apply {
+        val oilCard = column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             addView(oilHead, lp(MATCH_PARENT, WRAP_CONTENT))
-            addView(gauge, lp(dp(260), dp(260), top = 4))
-        }
+            addView(gauge, lp(dp(270), dp(270), top = 2))
+        }.skin(Kind.DARK, 16, 14, 24f)
 
         // напряжение и охлаждение
         volt = sensorCard("Напряжение", "В", "10", "15 В")
         cool = sensorCard("Охлаждение", "°C", "40", "120 °C")
         val sensors = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(volt.view, lp(0, WRAP_CONTENT, weight = 1f).apply { rightMargin = dp(6) })
-            addView(cool.view, lp(0, WRAP_CONTENT, weight = 1f).apply { leftMargin = dp(6) })
+            addView(volt.view, lp(0, WRAP_CONTENT, weight = 1f))
+            addView(cool.view, lp(0, WRAP_CONTENT, weight = 1f))
         }
 
-        // ДПФ (данных пока нет: источник ещё не подключён)
+        // ДПФ: данных пока нет, источник ещё не подключён
         val dpf = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(miniCard("Статус ДПФ", "--"), lp(0, WRAP_CONTENT, weight = 1f).apply { rightMargin = dp(6) })
-            addView(miniCard("После чистки ДПФ", "-- км"), lp(0, WRAP_CONTENT, weight = 1f).apply { leftMargin = dp(6) })
+            addView(miniCard("Статус ДПФ", "--"), lp(0, WRAP_CONTENT, weight = 1f))
+            addView(miniCard("После чистки ДПФ", "-- км"), lp(0, WRAP_CONTENT, weight = 1f))
         }
 
-        mainBtn = Button(this).apply {
-            isAllCaps = false
-            textSize = 16f
-            setTextColor(WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            stateListAnimator = null
+        mainBtn = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            setOnClickListener { if (connected) disconnect() else showChooser() }
         }
-        mainBtn.setOnClickListener { if (connected) disconnect() else showChooser() }
         refreshButton()
 
-        val col = column(20).apply {
-            addView(header, lp(MATCH_PARENT, dp(48)))
-            addView(errorText, lp(MATCH_PARENT, WRAP_CONTENT, top = 4))
-            addView(CarView(this@MainActivity), lp(MATCH_PARENT, WRAP_CONTENT, top = 8))
-            addView(oilCard, lp(MATCH_PARENT, WRAP_CONTENT, top = 12))
-            addView(sensors, lp(MATCH_PARENT, WRAP_CONTENT, top = 12))
-            addView(dpf, lp(MATCH_PARENT, WRAP_CONTENT, top = 12))
-            addView(mainBtn, lp(MATCH_PARENT, dp(56), top = 12))
+        val col = column().apply {
+            setPadding(dp(14), dp(20), dp(14), dp(20))
+            addView(header, lp(MATCH_PARENT, WRAP_CONTENT).apply { leftMargin = dp(6); rightMargin = dp(6) })
+            addView(errorText, lp(MATCH_PARENT, WRAP_CONTENT, top = 4).apply { leftMargin = dp(6) })
+            addView(art, lp(MATCH_PARENT, WRAP_CONTENT, top = 4).apply { leftMargin = dp(6); rightMargin = dp(6) })
+            addView(oilCard, lp(MATCH_PARENT, WRAP_CONTENT, top = 6))
+            addView(sensors, lp(MATCH_PARENT, WRAP_CONTENT, top = 2))
+            addView(dpf, lp(MATCH_PARENT, WRAP_CONTENT, top = 0))
+            addView(mainBtn, lp(MATCH_PARENT, dp(64), top = 4))
         }
         render(null, null, null)
         return ScrollView(this).apply {
@@ -215,19 +222,27 @@ class MainActivity : AppCompatActivity() {
         setContentView(mainView)
     }
 
+    /** Главная кнопка: оранжевая «Подключиться» или металлическая «Отключить». */
     private fun refreshButton() {
-        mainBtn.text = if (connected) "Отключить" else "Подключиться"
-        mainBtn.background = if (connected) rounded(0xFF1A1D22.toInt(), 0xFF3A4048.toInt(), 16)
-        else GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(0xFFFFB066.toInt(), 0xFFFF8A2B.toInt())
-        ).apply { cornerRadius = dp(16).toFloat() }
-        mainBtn.setTextColor(if (connected) WHITE else 0xFF1A0F05.toInt())
+        mainBtn.removeAllViews()
+        if (connected) {
+            mainBtn.skin(Kind.METAL, 12, 0, 16f)
+            mainBtn.addView(icon(IconView.POWER, WHITE))
+            mainBtn.addView(tv("  Отключить", 16, WHITE, true))
+        } else {
+            mainBtn.skin(Kind.ORANGE, 12, 0, 16f)
+            mainBtn.addView(icon(IconView.LINK, DARK_TEXT))
+            mainBtn.addView(tv("  Подключиться", 17, DARK_TEXT, true))
+        }
     }
 
     private fun setConn(text: String, ok: Boolean) {
         pillText.text = text
-        pillDot.background = rounded(if (ok) GREEN else MUTED, radius = 8)
+        pillDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (ok) 0xFF4ADE80.toInt() else MUTED)
+        }
+        pill.skin(if (ok) Kind.GREEN else Kind.DARK, 14, 7)
     }
 
     private fun setError(msg: String?) {
@@ -235,7 +250,7 @@ class MainActivity : AppCompatActivity() {
         errorText.visibility = if (msg == null) View.GONE else View.VISIBLE
     }
 
-    /** Обновляет экран. Пороги статусов — временные, их надо уточнить. */
+    /** Обновляет экран. Пороги статусов временные, их надо уточнить. */
     private fun render(v: Double?, c: Int?, o: Int?) {
         gauge.value = o
         oilChip.text = when {
@@ -277,7 +292,7 @@ class MainActivity : AppCompatActivity() {
         val devices = adapter?.bondedDevices?.toList() ?: emptyList()
         if (picked == null || devices.none { it.address == picked?.address }) picked = devices.firstOrNull()
 
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val list = column()
         fun fill() {
             list.removeAllViews()
             for (d in devices) {
@@ -285,41 +300,39 @@ class MainActivity : AppCompatActivity() {
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(20), 0, dp(20), 0)
-                    background = if (sel) rounded(CARD, RED, 20, 2) else rounded(CARD, LINE, 20)
                     addView(tv(d.name ?: d.address, 18, WHITE, true), lp(0, WRAP_CONTENT, weight = 1f))
-                    if (sel) addView(tv("✓ Выбрано", 14, ORANGE, true))
+                    addView(icon(IconView.BT, MUTED, 18))
+                    if (sel) {
+                        addView(icon(IconView.CHECK, ORANGE, 22), LinearLayout.LayoutParams(dp(22), dp(22)).apply { leftMargin = dp(12) })
+                        addView(tv(" Выбрано", 14, ORANGE, true))
+                    }
                     setOnClickListener { picked = d; fill() }
-                }
-                list.addView(row, lp(MATCH_PARENT, dp(72), top = 12))
+                }.skin(if (sel) Kind.CARBON else Kind.METAL, 20, 0, 20f, strong = sel)
+                list.addView(row, lp(MATCH_PARENT, dp(84), top = 4))
             }
         }
         fill()
 
-        val go = Button(this).apply {
-            text = "Подключиться"
-            isAllCaps = false
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFF1A0F05.toInt())
-            stateListAnimator = null
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xFFFFB066.toInt(), 0xFFFF8A2B.toInt())
-            ).apply { cornerRadius = dp(18).toFloat() }
+        val go = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            addView(icon(IconView.LINK, DARK_TEXT, 22))
+            addView(tv("  Подключиться", 18, DARK_TEXT, true))
             setOnClickListener { picked?.let { start(it); showMain() } }
-        }
+        }.skin(Kind.ORANGE, 12, 0, 18f)
         val empty = tv("Нет спаренных устройств. Сначала спарь ELM327 в настройках Android.", 16, RED_TEXT)
 
-        val col = column(20).apply {
+        val col = column().apply {
+            setPadding(dp(20), dp(20), dp(20), dp(20))
             addView(tv("Выбери адаптер", 32, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 40))
             addView(
                 tv("Показаны спаренные Bluetooth-устройства. ELM327 сначала нужно спарить в настройках Android.", 16, MUTED),
                 lp(MATCH_PARENT, WRAP_CONTENT, top = 8)
             )
-            addView(if (devices.isEmpty()) empty else list, lp(MATCH_PARENT, WRAP_CONTENT, top = 16))
+            addView(if (devices.isEmpty()) empty else list, lp(MATCH_PARENT, WRAP_CONTENT, top = 16).apply { leftMargin = -dp(6); rightMargin = -dp(6) })
             addView(View(this@MainActivity), lp(MATCH_PARENT, 0, weight = 1f))
-            if (devices.isNotEmpty()) addView(go, lp(MATCH_PARENT, dp(60), top = 16))
+            if (devices.isNotEmpty()) addView(go, lp(MATCH_PARENT, dp(72), top = 16).apply { leftMargin = -dp(6); rightMargin = -dp(6) })
         }
         inChooser = true
         setContentView(ScrollView(this).apply {
