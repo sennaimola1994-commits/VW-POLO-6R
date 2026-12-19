@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -24,16 +25,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var volt: TextView
     private lateinit var cool: TextView
     private lateinit var oil: TextView
-    @Volatile private var running = false
+
+    // Номер текущего сеанса опроса: новый start() или onDestroy() увеличивают его,
+    // и старый поток сам завершается.
+    @Volatile private var session = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-import android.view.WindowManager
 
-    override fun 
-onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Экран не гаснет, пока приложение открыто
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -89,15 +90,26 @@ onCreate(savedInstanceState: Bundle?) {
             .show()
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // После выдачи разрешения сразу показываем список адаптеров
+        if (requestCode == 1 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            chooseDevice()
+        }
+    }
+
     private fun start(device: android.bluetooth.BluetoothDevice) {
-        running = false
+        val id = ++session
+        elm.close()
         status.text = "Подключаюсь..."
         thread {
             try {
                 elm.connect(device)
+                if (id != session) return@thread
                 runOnUiThread { status.text = "Подключено" }
-                running = true
-                while (running) {
+                while (id == session) {
                     val v = elm.voltage()
                     val c = elm.coolant()
                     val o = elm.oil()
@@ -109,13 +121,14 @@ onCreate(savedInstanceState: Bundle?) {
                     Thread.sleep(500)
                 }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Ошибка: ${e.message}" }
+                // Ошибки старого сеанса (после закрытия сокета) не показываем
+                if (id == session) runOnUiThread { status.text = "Ошибка: ${e.message}" }
             }
         }
     }
 
     override fun onDestroy() {
-        running = false
+        session++
         elm.close()
         super.onDestroy()
     }
