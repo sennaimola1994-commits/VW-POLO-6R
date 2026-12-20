@@ -250,7 +250,24 @@ class MainActivity : AppCompatActivity() {
                 addView(swatch, LinearLayout.LayoutParams(dp(25), dp(25)).apply { rightMargin = dp(12) })
                 val labels = column().apply {
                     addView(tv(skin.title.uppercase(Locale.getDefault()), 13, WHITE, true))
-                    addView(tv("Главный экран + Bluetooth", 11, MUTED))
+                    addView(tv("Два экрана · полный стиль", 11, MUTED))
+                    val preview = LinearLayout(this@MainActivity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        val dash = tv("◉  94°", 10, WHITE, true).apply {
+                            gravity = Gravity.CENTER
+                            background = SkinDrawable(resources.displayMetrics.density, skin.card, 7f, true)
+                            setPadding(dp(8), dp(3), dp(8), dp(3))
+                        }
+                        val bt = tv("OBDII  ✓", 10, skin.accent, true).apply {
+                            gravity = Gravity.CENTER
+                            background = SkinDrawable(resources.displayMetrics.density, skin.card, 7f, true)
+                            setPadding(dp(8), dp(3), dp(8), dp(3))
+                        }
+                        addView(dash, LinearLayout.LayoutParams(0, dp(27), 1f))
+                        addView(bt, LinearLayout.LayoutParams(0, dp(27), 1f).apply { leftMargin = dp(6) })
+                    }
+                    addView(preview, lp(MATCH_PARENT, dp(27), top = 5))
                 }
                 addView(labels, lp(0, WRAP_CONTENT, weight = 1f))
                 addView(tv(if (selected) "✓" else "○", 22, skin.accent, true))
