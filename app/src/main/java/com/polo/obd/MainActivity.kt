@@ -150,6 +150,7 @@ class MainActivity : AppCompatActivity() {
                 setOnClickListener { showSkinChooser() }
             }
             addView(skinButton, lp(WRAP_CONTENT, WRAP_CONTENT))
+            addView(pill, lp(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dp(8) })
         }
 
         errorText = tv("", 13, RED_TEXT).apply { visibility = View.GONE }
