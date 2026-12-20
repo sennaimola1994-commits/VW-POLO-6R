@@ -5,6 +5,10 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -43,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private var connected = false
     private var inChooser = false
     private var picked: BluetoothDevice? = null
+    private var discoveryReceiver: BroadcastReceiver? = null
     private var currentSkin = AppSkin.RED
     private var lastVoltage: Double? = null
     private var lastCoolant: Int? = null
@@ -364,42 +369,77 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("MissingPermission")
     private fun showChooser() {
-        if (Build.VERSION.SDK_INT >= 31 &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 1)
+        val needed = if (Build.VERSION.SDK_INT >= 31) {
+            arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN)
+        } else {
+            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        val missing = needed.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 1)
             return
         }
-        val adapter: BluetoothAdapter? =
-            (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        val devices = adapter?.bondedDevices?.toList() ?: emptyList()
-        if (picked == null || devices.none { it.address == picked?.address }) {
-            picked = devices.firstOrNull { d ->
+
+        discoveryReceiver?.let { runCatching { unregisterReceiver(it) } }
+        discoveryReceiver = null
+        val adapter = (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
+        val found = linkedMapOf<String, BluetoothDevice>()
+        adapter?.bondedDevices?.forEach { found[it.address] = it }
+        if (picked == null || found.values.none { it.address == picked?.address }) {
+            picked = found.values.firstOrNull { d ->
                 val n = (d.name ?: "").uppercase(Locale.ROOT)
                 n.contains("OBD") || n.contains("ELM") || n.contains("V-LINK") || n.contains("VLINK")
             }
         }
 
         val list = column()
-        fun fill() {
+        val scanStatus = tv("Нажми «Обновить список», чтобы найти V-LINK и другие адаптеры.", 13, MUTED)
+        lateinit var fill: () -> Unit
+        fill = {
             list.removeAllViews()
+            val devices = found.values.toList()
+            if (devices.isEmpty()) list.addView(
+                tv("Пока устройства не найдены. Запусти поиск Bluetooth.", 15, MUTED),
+                lp(MATCH_PARENT, WRAP_CONTENT, top = 8)
+            )
             for (d in devices) {
                 val sel = d.address == picked?.address
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(tv(d.name ?: d.address, 18, WHITE, true), lp(0, WRAP_CONTENT, weight = 1f))
+                    val title = column().apply {
+                        addView(tv(d.name ?: "Bluetooth-устройство", 17, WHITE, true))
+                        addView(tv(d.address, 11, MUTED))
+                    }
+                    addView(title, lp(0, WRAP_CONTENT, weight = 1f))
                     addView(icon(IconView.BT, MUTED, 18))
                     if (sel) {
                         addView(icon(IconView.CHECK, ORANGE, 22), LinearLayout.LayoutParams(dp(22), dp(22)).apply { leftMargin = dp(12) })
                         addView(tv(" Выбрано", 14, ORANGE, true))
                     }
                     setOnClickListener { picked = d; fill() }
-                }.skin(if (sel) currentSkin.card else Kind.METAL, 20, 0, 20f, strong = sel)
-                list.addView(row, lp(MATCH_PARENT, dp(68), top = 8))
+                }.skin(if (sel) currentSkin.card else Kind.METAL, 16, 8, 18f, strong = sel)
+                list.addView(row, lp(MATCH_PARENT, WRAP_CONTENT, top = 8))
             }
         }
         fill()
+
+        val scanButton = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            isClickable = true
+            addView(icon(IconView.BT, WHITE, 19))
+            addView(tv("  Обновить список", 16, WHITE, true))
+            setOnClickListener {
+                if (adapter == null || !adapter.isEnabled) {
+                    scanStatus.text = "Включи Bluetooth на телефоне и повтори поиск."
+                } else {
+                    adapter.cancelDiscovery()
+                    scanStatus.text = "Ищем Bluetooth-устройства…"
+                    adapter.startDiscovery()
+                }
+            }
+        }.skin(currentSkin.card, 12, 0, 16f, strong = true)
 
         val go = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -410,7 +450,33 @@ class MainActivity : AppCompatActivity() {
             addView(tv("  Подключиться", 18, buttonText, true))
             setOnClickListener { picked?.let { start(it); showMain() } }
         }.skin(currentSkin.card, 12, 0, 18f)
-        val empty = tv("Нет спаренных устройств. Сначала спарь ELM327 в настройках Android.", 16, RED_TEXT)
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    BluetoothDevice.ACTION_FOUND -> {
+                        @Suppress("DEPRECATION")
+                        val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                        if (device != null) {
+                            found[device.address] = device
+                            val n = (device.name ?: "").uppercase(Locale.ROOT)
+                            if (picked == null && (n.contains("V-LINK") || n.contains("VLINK") || n.contains("OBD") || n.contains("ELM"))) picked = device
+                            fill()
+                        }
+                    }
+                    BluetoothAdapter.ACTION_DISCOVERY_FINISHED -> {
+                        scanStatus.text = "Поиск завершён. Найдено устройств: " + found.size + "."
+                    }
+                }
+            }
+        }
+        discoveryReceiver = receiver
+        val filter = IntentFilter().apply {
+            addAction(BluetoothDevice.ACTION_FOUND)
+            addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
+        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+        else registerReceiver(receiver, filter)
 
         val col = column().apply {
             setBackgroundColor(currentSkin.background)
@@ -424,14 +490,13 @@ class MainActivity : AppCompatActivity() {
                 setPadding(dp(14), dp(10), dp(14), dp(10))
             }
             addView(screenHeader, lp(MATCH_PARENT, WRAP_CONTENT))
-            addView(tv("Выбери адаптер", 24, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 38))
-            addView(
-                tv("Показаны спаренные Bluetooth-устройства. ELM327 сначала нужно спарить в настройках Android.", 16, MUTED),
-                lp(MATCH_PARENT, WRAP_CONTENT, top = 8)
-            )
-            addView(if (devices.isEmpty()) empty else list, lp(MATCH_PARENT, WRAP_CONTENT, top = 16).apply { leftMargin = -dp(6); rightMargin = -dp(6) })
+            addView(tv("Выбери адаптер", 24, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 30))
+            addView(tv("Показываем сохранённые устройства и ищем новые Bluetooth Classic адаптеры поблизости.", 15, MUTED), lp(MATCH_PARENT, WRAP_CONTENT, top = 8))
+            addView(scanButton, lp(MATCH_PARENT, dp(52), top = 16))
+            addView(scanStatus, lp(MATCH_PARENT, WRAP_CONTENT, top = 8))
+            addView(list, lp(MATCH_PARENT, WRAP_CONTENT, top = 10))
             addView(View(this@MainActivity), lp(MATCH_PARENT, 0, weight = 1f))
-            if (devices.isNotEmpty()) addView(go, lp(MATCH_PARENT, dp(58), top = 16).apply { leftMargin = -dp(6); rightMargin = -dp(6) })
+            addView(go, lp(MATCH_PARENT, dp(58), top = 16))
         }
         inChooser = true
         setContentView(ScrollView(this).apply {
@@ -512,6 +577,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         session++
+        discoveryReceiver?.let { runCatching { unregisterReceiver(it) } }
+        discoveryReceiver = null
+        (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter?.cancelDiscovery()
         elm.close()
         super.onDestroy()
     }
