@@ -157,15 +157,16 @@ class MainActivity : AppCompatActivity() {
         // логотип и контур машины (картинки из res/drawable-nodpi)
         val art = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             addView(
                 ImageView(this@MainActivity).apply { setImageResource(R.drawable.vw_logo); scaleType = ImageView.ScaleType.FIT_CENTER },
-                lp(dp(48), dp(48), top = 16)
+                lp(dp(52), dp(52))
             )
             addView(
                 ImageView(this@MainActivity).apply { setImageResource(R.drawable.car_art); scaleType = ImageView.ScaleType.FIT_CENTER },
-                lp(0, dp(132), weight = 1f)
+                lp(0, dp(142), weight = 1f)
             )
-        }
+        }.skin(currentSkin.card, 8, 3, 20f)
 
         // карточка масла со спидометром
         gauge = GaugeView(this)
