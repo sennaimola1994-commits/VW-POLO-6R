@@ -149,6 +149,8 @@ class SkinDrawable(
 class GaugeView(ctx: Context) : View(ctx) {
     var accentColor: Int = 0xFFFF3B30.toInt()
         set(v) { field = v; invalidate() }
+    var styleKind: Kind = Kind.CARBON
+        set(v) { field = v; invalidate() }
     var value: Int? = null
         set(v) { field = v; invalidate() }
 
@@ -195,7 +197,21 @@ class GaugeView(ctx: Context) : View(ctx) {
         p.shader = bezel
         p.strokeWidth = 6f
         c.drawCircle(120f, 120f, 111f, p)
-        p.shader = face
+        val faceTop = when (styleKind) {
+            Kind.BLUE -> 0xFF142A3D.toInt()
+            Kind.CYAN -> 0xFF12313A.toInt()
+            Kind.ORANGE -> 0xFF292016.toInt()
+            Kind.PURPLE -> 0xFF25152F.toInt()
+            else -> 0xFF1B1E22.toInt()
+        }
+        val faceBottom = when (styleKind) {
+            Kind.BLUE -> 0xFF050B12.toInt()
+            Kind.CYAN -> 0xFF050D12.toInt()
+            Kind.ORANGE -> 0xFF090A0C.toInt()
+            Kind.PURPLE -> 0xFF090610.toInt()
+            else -> 0xFF090A0C.toInt()
+        }
+        p.shader = RadialGradient(120f, 120f, 108f, faceTop, faceBottom, Shader.TileMode.CLAMP)
         p.style = Paint.Style.FILL
         c.drawCircle(120f, 120f, 108f, p)
         p.shader = null
@@ -213,7 +229,7 @@ class GaugeView(ctx: Context) : View(ctx) {
             val major = v % 10 == 0
             val red = v >= 120
             p.strokeWidth = if (major) 2f else 1f
-            p.color = if (red) 0xFFFF3B30.toInt() else if (major) 0xFFE6E8EB.toInt() else 0xFF7C838C.toInt()
+            p.color = if (red) accentColor else if (major) 0xFFE6E8EB.toInt() else 0xFF7C838C.toInt()
             c.drawLine(px(v, 98f), py(v, 98f), px(v, if (major) 90f else 94f), py(v, if (major) 90f else 94f), p)
         }
 
