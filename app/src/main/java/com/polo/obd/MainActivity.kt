@@ -126,8 +126,7 @@ class MainActivity : AppCompatActivity() {
     private fun buildMain(): View {
         // шапка: название и индикатор адаптера
         val titles = column().apply {
-            addView(tv("Polo OBD", 22, WHITE, true))
-            addView(tv("VW Polo 6R · 1.6 TDI", 13, MUTED))
+            addView(tv("Главный экран", 20, WHITE, true))
         }
         pillDot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(MUTED) } }
         pillText = tv("Не подключено", 13, WHITE, true)
@@ -141,14 +140,14 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(titles, lp(0, WRAP_CONTENT, weight = 1f))
-            val skinButton = tv("◈ СКИН", 12, currentSkin.accent, true).apply {
-                setPadding(dp(10), dp(9), dp(10), dp(9))
-                background = SkinDrawable(resources.displayMetrics.density, currentSkin.card, 12f, true)
+            val skinButton = tv("⚙", 23, WHITE, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(dp(8), dp(3), dp(8), dp(3))
                 isClickable = true
+                contentDescription = "Изменить скин"
                 setOnClickListener { showSkinChooser() }
             }
-            addView(skinButton, lp(WRAP_CONTENT, WRAP_CONTENT).apply { rightMargin = dp(8) })
-            addView(pill)
+            addView(skinButton, lp(dp(42), dp(42)))
         }
 
         errorText = tv("", 13, RED_TEXT).apply { visibility = View.GONE }
@@ -158,11 +157,11 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             addView(
                 ImageView(this@MainActivity).apply { setImageResource(R.drawable.vw_logo); scaleType = ImageView.ScaleType.FIT_CENTER },
-                lp(dp(52), dp(52), top = 6)
+                lp(dp(48), dp(48), top = 16)
             )
             addView(
                 ImageView(this@MainActivity).apply { setImageResource(R.drawable.car_art); scaleType = ImageView.ScaleType.FIT_CENTER },
-                lp(0, dp(150), weight = 1f)
+                lp(0, dp(132), weight = 1f)
             )
         }
 
@@ -178,13 +177,13 @@ class MainActivity : AppCompatActivity() {
         val oilHead = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(tv("Масло", 15, SOFT), lp(0, WRAP_CONTENT, weight = 1f))
+            addView(tv("Температура масла", 16, WHITE, true), lp(0, WRAP_CONTENT, weight = 1f))
             addView(oilChip)
         }
         val oilCard = column().apply {
             gravity = Gravity.CENTER_HORIZONTAL
             addView(oilHead, lp(MATCH_PARENT, WRAP_CONTENT))
-            addView(gauge, lp(dp(270), dp(270), top = 2))
+            addView(gauge, lp(dp(224), dp(224), top = 2))
         }.skin(currentSkin.card, 16, 14, 24f)
 
         // напряжение и охлаждение
@@ -205,13 +204,13 @@ class MainActivity : AppCompatActivity() {
         refreshButton()
 
         val col = column().apply {
-            setPadding(dp(14), dp(20), dp(14), dp(20))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             addView(header, lp(MATCH_PARENT, WRAP_CONTENT).apply { leftMargin = dp(6); rightMargin = dp(6) })
             addView(errorText, lp(MATCH_PARENT, WRAP_CONTENT, top = 4).apply { leftMargin = dp(6) })
             addView(art, lp(MATCH_PARENT, WRAP_CONTENT, top = 4).apply { leftMargin = dp(6); rightMargin = dp(6) })
             addView(oilCard, lp(MATCH_PARENT, WRAP_CONTENT, top = 6))
-            addView(sensors, lp(MATCH_PARENT, WRAP_CONTENT, top = 2))
-            addView(mainBtn, lp(MATCH_PARENT, dp(64), top = 4))
+            addView(sensors, lp(MATCH_PARENT, WRAP_CONTENT, top = 8))
+            addView(mainBtn, lp(MATCH_PARENT, dp(54), top = 8))
         }
         render(null, null, null)
         return ScrollView(this).apply {
@@ -222,19 +221,53 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSkinChooser() {
-        val names = AppSkin.values().map { if (it == currentSkin) "✓  ${it.title}  ·  выбрана" else it.title }.toTypedArray()
-        AlertDialog.Builder(this)
-            .setTitle("Выбери оформление")
-            .setItems(names) { _, which ->
-                currentSkin = AppSkin.values()[which]
-                getSharedPreferences("polo_obd", MODE_PRIVATE).edit().putString("skin", currentSkin.name).apply()
-                mainView = buildMain()
-                render(lastVoltage, lastCoolant, lastOil)
-                setConn(if (connected) pillText.text.toString() else "Не подключено", connected)
-                showMain()
+        val root = column().apply {
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setBackgroundColor(0xFF0B0F15.toInt())
+        }
+        root.addView(tv("ОФОРМЛЕНИЕ ПРИЛОЖЕНИЯ", 11, currentSkin.accent, true))
+        root.addView(tv("Выбери свой стиль", 24, WHITE, true), lp(MATCH_PARENT, WRAP_CONTENT, top = 6))
+        root.addView(tv("Каждый скин меняет оба экрана: фон, карточки, приборы, кнопки и подсветку.", 13, MUTED), lp(MATCH_PARENT, WRAP_CONTENT, top = 6))
+        val options = column()
+        var dialog: AlertDialog? = null
+        AppSkin.values().forEach { skin ->
+            val selected = skin == currentSkin
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                background = SkinDrawable(resources.displayMetrics.density, skin.card, 14f, selected)
+                val swatch = View(this@MainActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(skin.accent)
+                        setStroke(dp(1), 0xFFE6E9ED.toInt())
+                    }
+                }
+                addView(swatch, LinearLayout.LayoutParams(dp(25), dp(25)).apply { rightMargin = dp(12) })
+                val labels = column().apply {
+                    addView(tv(skin.title.uppercase(Locale.getDefault()), 13, WHITE, true))
+                    addView(tv("Главный экран + Bluetooth", 11, MUTED))
+                }
+                addView(labels, lp(0, WRAP_CONTENT, weight = 1f))
+                addView(tv(if (selected) "✓" else "○", 22, skin.accent, true))
+                isClickable = true
+                setOnClickListener {
+                    currentSkin = skin
+                    getSharedPreferences("polo_obd", MODE_PRIVATE).edit().putString("skin", skin.name).apply()
+                    mainView = buildMain()
+                    render(lastVoltage, lastCoolant, lastOil)
+                    setConn(if (connected) pillText.text.toString() else "Не подключено", connected)
+                    dialog?.dismiss()
+                    showMain()
+                }
             }
-            .setNegativeButton("Отмена", null)
-            .show()
+            options.addView(row, lp(MATCH_PARENT, dp(66), top = 8))
+        }
+        root.addView(options, lp(MATCH_PARENT, WRAP_CONTENT, top = 14))
+        dialog = AlertDialog.Builder(this).setView(root).setNegativeButton("Закрыть", null).create()
+        dialog?.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog?.show()
     }
 
     private fun showMain() {
@@ -246,7 +279,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshButton() {
         mainBtn.removeAllViews()
         if (connected) {
-            mainBtn.skin(if (currentSkin == AppSkin.STEALTH) Kind.METAL else currentSkin.card, 12, 0, 16f)
+            mainBtn.skin(currentSkin.card, 12, 0, 16f)
             mainBtn.addView(icon(IconView.POWER, WHITE))
             mainBtn.addView(tv("  Отключить", 16, WHITE, true))
         } else {
@@ -332,7 +365,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     setOnClickListener { picked = d; fill() }
                 }.skin(if (sel) currentSkin.card else Kind.METAL, 20, 0, 20f, strong = sel)
-                list.addView(row, lp(MATCH_PARENT, dp(84), top = 4))
+                list.addView(row, lp(MATCH_PARENT, dp(68), top = 8))
             }
         }
         fill()
@@ -350,14 +383,14 @@ class MainActivity : AppCompatActivity() {
 
         val col = column().apply {
             setPadding(dp(20), dp(20), dp(20), dp(20))
-            addView(tv("Выбери адаптер", 32, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 40))
+            addView(tv("Выбери адаптер", 24, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 48))
             addView(
                 tv("Показаны спаренные Bluetooth-устройства. ELM327 сначала нужно спарить в настройках Android.", 16, MUTED),
                 lp(MATCH_PARENT, WRAP_CONTENT, top = 8)
             )
             addView(if (devices.isEmpty()) empty else list, lp(MATCH_PARENT, WRAP_CONTENT, top = 16).apply { leftMargin = -dp(6); rightMargin = -dp(6) })
             addView(View(this@MainActivity), lp(MATCH_PARENT, 0, weight = 1f))
-            if (devices.isNotEmpty()) addView(go, lp(MATCH_PARENT, dp(72), top = 16).apply { leftMargin = -dp(6); rightMargin = -dp(6) })
+            if (devices.isNotEmpty()) addView(go, lp(MATCH_PARENT, dp(58), top = 16).apply { leftMargin = -dp(6); rightMargin = -dp(6) })
         }
         inChooser = true
         setContentView(ScrollView(this).apply {
