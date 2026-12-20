@@ -25,9 +25,9 @@ enum class Kind { CARBON, METAL, DARK, ORANGE, GREEN, BLUE, STEALTH, PURPLE }
 
 enum class AppSkin(val title: String, val accent: Int, val background: Int, val card: Kind) {
     RED("Red Sport", 0xFFFF3B30.toInt(), 0xFF090A0D.toInt(), Kind.CARBON),
-    BLUE("Blue Tech", 0xFF19BFFF.toInt(), 0xFF050B13.toInt(), Kind.BLUE),
-    STEALTH("Stealth Black", 0xFFE6E9ED.toInt(), 0xFF080A0C.toInt(), Kind.STEALTH),
-    CARBON("Carbon Orange", 0xFFFFA323.toInt(), 0xFF0B0B0C.toInt(), Kind.ORANGE),
+    BLUE("Blue Volkswagen", 0xFF16BFFF.toInt(), 0xFF050B13.toInt(), Kind.BLUE),
+    CYAN("Ice Cyan", 0xFF00C8FF.toInt(), 0xFF040B12.toInt(), Kind.BLUE),
+    CARBON("Amber Racing", 0xFFFFA323.toInt(), 0xFF0B0B0C.toInt(), Kind.ORANGE),
     PURPLE("Purple Neon", 0xFFD34CFF.toInt(), 0xFF0A0712.toInt(), Kind.PURPLE)
 }
 
