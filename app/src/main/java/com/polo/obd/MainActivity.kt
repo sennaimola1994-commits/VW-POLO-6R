@@ -206,6 +206,7 @@ class MainActivity : AppCompatActivity() {
         refreshButton()
 
         val col = column().apply {
+            setBackgroundColor(currentSkin.background)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             addView(header, lp(MATCH_PARENT, WRAP_CONTENT).apply { leftMargin = dp(6); rightMargin = dp(6) })
             addView(errorText, lp(MATCH_PARENT, WRAP_CONTENT, top = 4).apply { leftMargin = dp(6) })
@@ -384,8 +385,18 @@ class MainActivity : AppCompatActivity() {
         val empty = tv("Нет спаренных устройств. Сначала спарь ELM327 в настройках Android.", 16, RED_TEXT)
 
         val col = column().apply {
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-            addView(tv("Выбери адаптер", 24, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 48))
+            setBackgroundColor(currentSkin.background)
+            setPadding(dp(20), dp(16), dp(20), dp(20))
+            val screenHeader = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(tv("Выбор адаптера", 19, WHITE, true), lp(0, WRAP_CONTENT, weight = 1f))
+                addView(tv("↗", 22, currentSkin.accent, true))
+                background = SkinDrawable(resources.displayMetrics.density, currentSkin.card, 12f, true)
+                setPadding(dp(14), dp(10), dp(14), dp(10))
+            }
+            addView(screenHeader, lp(MATCH_PARENT, WRAP_CONTENT))
+            addView(tv("Выбери адаптер", 24, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 38))
             addView(
                 tv("Показаны спаренные Bluetooth-устройства. ELM327 сначала нужно спарить в настройках Android.", 16, MUTED),
                 lp(MATCH_PARENT, WRAP_CONTENT, top = 8)
@@ -396,7 +407,7 @@ class MainActivity : AppCompatActivity() {
         }
         inChooser = true
         setContentView(ScrollView(this).apply {
-            setBackgroundColor(BG)
+            setBackgroundColor(currentSkin.background)
             isFillViewport = true
             addView(col)
         })
