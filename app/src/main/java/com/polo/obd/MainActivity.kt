@@ -16,6 +16,7 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.widget.ImageView
+import androidx.appcompat.app.AlertDialog
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -42,6 +43,10 @@ class MainActivity : AppCompatActivity() {
     private var connected = false
     private var inChooser = false
     private var picked: BluetoothDevice? = null
+    private var currentSkin = AppSkin.RED
+    private var lastVoltage: Double? = null
+    private var lastCoolant: Int? = null
+    private var lastOil: Int? = null
 
     private lateinit var mainView: View
     private lateinit var gauge: GaugeView
@@ -59,6 +64,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // экран не гаснет
+        currentSkin = runCatching {
+            AppSkin.valueOf(getSharedPreferences("polo_obd", MODE_PRIVATE).getString("skin", AppSkin.RED.name) ?: AppSkin.RED.name)
+        }.getOrDefault(AppSkin.RED)
         mainView = buildMain()
         showMain()
     }
@@ -110,7 +118,8 @@ class MainActivity : AppCompatActivity() {
             addView(status, lp(WRAP_CONTENT, WRAP_CONTENT, top = 2))
             addView(bar, lp(MATCH_PARENT, dp(14), top = 10))
             addView(range)
-        }.skin(Kind.CARBON, 12)
+        }.skin(currentSkin.card, 12)
+        bar.accentColor = currentSkin.accent
         return Sensor(card, value, status, bar)
     }
 
@@ -132,6 +141,13 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(titles, lp(0, WRAP_CONTENT, weight = 1f))
+            val skinButton = tv("◈ СКИН", 12, currentSkin.accent, true).apply {
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                background = SkinDrawable(resources.displayMetrics.density, currentSkin.card, 12f, true)
+                isClickable = true
+                setOnClickListener { showSkinChooser() }
+            }
+            addView(skinButton, lp(WRAP_CONTENT, WRAP_CONTENT).apply { rightMargin = dp(8) })
             addView(pill)
         }
 
@@ -152,6 +168,7 @@ class MainActivity : AppCompatActivity() {
 
         // карточка масла со спидометром
         gauge = GaugeView(this)
+        gauge.accentColor = currentSkin.accent
         oilChip = tv("Нет данных", 13, WHITE, true).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
             background = GradientDrawable().apply {
@@ -168,7 +185,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             addView(oilHead, lp(MATCH_PARENT, WRAP_CONTENT))
             addView(gauge, lp(dp(270), dp(270), top = 2))
-        }.skin(Kind.DARK, 16, 14, 24f)
+        }.skin(currentSkin.card, 16, 14, 24f)
 
         // напряжение и охлаждение
         volt = sensorCard("Напряжение", "В", "10", "15 В")
@@ -198,10 +215,26 @@ class MainActivity : AppCompatActivity() {
         }
         render(null, null, null)
         return ScrollView(this).apply {
-            setBackgroundColor(BG)
+            setBackgroundColor(currentSkin.background)
             isFillViewport = true
             addView(col)
         }
+    }
+
+    private fun showSkinChooser() {
+        val names = AppSkin.values().map { if (it == currentSkin) "✓  ${it.title}  ·  выбрана" else it.title }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Выбери оформление")
+            .setItems(names) { _, which ->
+                currentSkin = AppSkin.values()[which]
+                getSharedPreferences("polo_obd", MODE_PRIVATE).edit().putString("skin", currentSkin.name).apply()
+                mainView = buildMain()
+                render(lastVoltage, lastCoolant, lastOil)
+                setConn(if (connected) pillText.text.toString() else "Не подключено", connected)
+                showMain()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 
     private fun showMain() {
@@ -213,13 +246,14 @@ class MainActivity : AppCompatActivity() {
     private fun refreshButton() {
         mainBtn.removeAllViews()
         if (connected) {
-            mainBtn.skin(Kind.METAL, 12, 0, 16f)
+            mainBtn.skin(if (currentSkin == AppSkin.STEALTH) Kind.METAL else currentSkin.card, 12, 0, 16f)
             mainBtn.addView(icon(IconView.POWER, WHITE))
             mainBtn.addView(tv("  Отключить", 16, WHITE, true))
         } else {
-            mainBtn.skin(Kind.ORANGE, 12, 0, 16f)
-            mainBtn.addView(icon(IconView.LINK, DARK_TEXT))
-            mainBtn.addView(tv("  Подключиться", 17, DARK_TEXT, true))
+            mainBtn.skin(currentSkin.card, 12, 0, 16f)
+            val buttonText = if (currentSkin == AppSkin.CARBON) DARK_TEXT else WHITE
+            mainBtn.addView(icon(IconView.LINK, buttonText))
+            mainBtn.addView(tv("  Подключиться", 17, buttonText, true))
         }
     }
 
@@ -239,6 +273,9 @@ class MainActivity : AppCompatActivity() {
 
     /** Обновляет экран. Пороги статусов временные, их надо уточнить. */
     private fun render(v: Double?, c: Int?, o: Int?) {
+        lastVoltage = v
+        lastCoolant = c
+        lastOil = o
         gauge.value = o
         oilChip.text = when {
             o == null -> "Нет данных"
@@ -294,7 +331,7 @@ class MainActivity : AppCompatActivity() {
                         addView(tv(" Выбрано", 14, ORANGE, true))
                     }
                     setOnClickListener { picked = d; fill() }
-                }.skin(if (sel) Kind.CARBON else Kind.METAL, 20, 0, 20f, strong = sel)
+                }.skin(if (sel) currentSkin.card else Kind.METAL, 20, 0, 20f, strong = sel)
                 list.addView(row, lp(MATCH_PARENT, dp(84), top = 4))
             }
         }
@@ -307,7 +344,7 @@ class MainActivity : AppCompatActivity() {
             addView(icon(IconView.LINK, DARK_TEXT, 22))
             addView(tv("  Подключиться", 18, DARK_TEXT, true))
             setOnClickListener { picked?.let { start(it); showMain() } }
-        }.skin(Kind.ORANGE, 12, 0, 18f)
+        }.skin(currentSkin.card, 12, 0, 18f)
         val empty = tv("Нет спаренных устройств. Сначала спарь ELM327 в настройках Android.", 16, RED_TEXT)
 
         val col = column().apply {
