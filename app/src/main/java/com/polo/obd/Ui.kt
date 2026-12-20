@@ -24,11 +24,11 @@ import kotlin.math.sin
 enum class Kind { CARBON, METAL, DARK, ORANGE, GREEN, BLUE, STEALTH, PURPLE }
 
 enum class AppSkin(val title: String, val accent: Int, val background: Int, val card: Kind) {
-    RED("Red Sport", 0xFFFF3B30.toInt(), 0xFF090A0D.toInt(), Kind.CARBON),
-    BLUE("Blue Volkswagen", 0xFF16BFFF.toInt(), 0xFF050B13.toInt(), Kind.BLUE),
-    CYAN("Ice Cyan", 0xFF00C8FF.toInt(), 0xFF040B12.toInt(), Kind.BLUE),
-    CARBON("Amber Racing", 0xFFFFA323.toInt(), 0xFF0B0B0C.toInt(), Kind.ORANGE),
-    PURPLE("Purple Neon", 0xFFD34CFF.toInt(), 0xFF0A0712.toInt(), Kind.PURPLE)
+    RED("Красный спорт", 0xFFFF3B30.toInt(), 0xFF090A0D.toInt(), Kind.CARBON),
+    BLUE("Синий Volkswagen", 0xFF16BFFF.toInt(), 0xFF050B13.toInt(), Kind.BLUE),
+    CYAN("Ледяной голубой", 0xFF00C8FF.toInt(), 0xFF040B12.toInt(), Kind.BLUE),
+    CARBON("Янтарный карбон", 0xFFFFA323.toInt(), 0xFF0B0B0C.toInt(), Kind.ORANGE),
+    PURPLE("Фиолетовый неон", 0xFFD34CFF.toInt(), 0xFF0A0712.toInt(), Kind.PURPLE)
 }
 
 /** Фон карточек и кнопок: карбон с красным свечением, металл, оранжевый градиент и т.д. */
