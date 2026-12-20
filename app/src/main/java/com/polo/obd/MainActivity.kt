@@ -37,7 +37,7 @@ class MainActivity : AppCompatActivity() {
 
     private class Sensor(val view: View, val value: TextView, val status: TextView, val bar: BarView)
 
-    private val elm = Elm()
+    @Volatile private var elm = Elm()
     @Volatile private var session = 0 // новый start()/disconnect()/onDestroy() останавливают старый опрос
     private var connected = false
     private var inChooser = false
@@ -346,7 +346,10 @@ class MainActivity : AppCompatActivity() {
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showChooser()
+        if (requestCode == 1) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showChooser()
+            else setError("Для поиска адаптера ELM327 нужно разрешение Bluetooth.")
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -359,28 +362,35 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("MissingPermission")
     private fun start(device: BluetoothDevice) {
         val id = ++session
-        elm.close()
+        val previous = elm
+        val connection = Elm()
+        elm = connection
+        previous.close()
         connected = false
         refreshButton()
         setError(null)
         setConn("Подключаюсь…", false)
         thread {
             try {
-                elm.connect(device)
-                if (id != session) return@thread
+                connection.connect(device)
+                if (id != session) {
+                    connection.close()
+                    return@thread
+                }
                 runOnUiThread {
                     connected = true
                     refreshButton()
                     setConn(device.name ?: device.address, true)
                 }
                 while (id == session) {
-                    val v = elm.voltageV()
-                    val c = elm.coolantC()
-                    val o = elm.oilC()
+                    val v = connection.voltageV()
+                    val c = connection.coolantC()
+                    val o = connection.oilC()
                     runOnUiThread { if (id == session) render(v, c, o) }
                     Thread.sleep(500)
                 }
             } catch (e: Exception) {
+                connection.close()
                 if (id == session) runOnUiThread {
                     connected = false
                     refreshButton()
