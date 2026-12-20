@@ -341,8 +341,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             isClickable = true
-            addView(icon(IconView.LINK, DARK_TEXT, 22))
-            addView(tv("  Подключиться", 18, DARK_TEXT, true))
+            val buttonText = if (currentSkin == AppSkin.CARBON) DARK_TEXT else WHITE
+            addView(icon(IconView.LINK, buttonText, 22))
+            addView(tv("  Подключиться", 18, buttonText, true))
             setOnClickListener { picked?.let { start(it); showMain() } }
         }.skin(currentSkin.card, 12, 0, 18f)
         val empty = tv("Нет спаренных устройств. Сначала спарь ELM327 в настройках Android.", 16, RED_TEXT)
