@@ -114,11 +114,6 @@ class MainActivity : AppCompatActivity() {
         return Sensor(card, value, status, bar)
     }
 
-    private fun miniCard(label: String, value: String): View = column().apply {
-        addView(tv(label, 13, MUTED))
-        addView(tv(value, 22, WHITE, true), lp(WRAP_CONTENT, WRAP_CONTENT, top = 2))
-    }.skin(Kind.CARBON, 10)
-
     private fun buildMain(): View {
         // шапка: название и индикатор адаптера
         val titles = column().apply {
@@ -184,13 +179,6 @@ class MainActivity : AppCompatActivity() {
             addView(cool.view, lp(0, WRAP_CONTENT, weight = 1f))
         }
 
-        // ДПФ: данных пока нет, источник ещё не подключён
-        val dpf = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(miniCard("Статус ДПФ", "--"), lp(0, WRAP_CONTENT, weight = 1f))
-            addView(miniCard("После чистки ДПФ", "-- км"), lp(0, WRAP_CONTENT, weight = 1f))
-        }
-
         mainBtn = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -206,7 +194,6 @@ class MainActivity : AppCompatActivity() {
             addView(art, lp(MATCH_PARENT, WRAP_CONTENT, top = 4).apply { leftMargin = dp(6); rightMargin = dp(6) })
             addView(oilCard, lp(MATCH_PARENT, WRAP_CONTENT, top = 6))
             addView(sensors, lp(MATCH_PARENT, WRAP_CONTENT, top = 2))
-            addView(dpf, lp(MATCH_PARENT, WRAP_CONTENT, top = 0))
             addView(mainBtn, lp(MATCH_PARENT, dp(64), top = 4))
         }
         render(null, null, null)
