@@ -171,6 +171,7 @@ class MainActivity : AppCompatActivity() {
         // карточка масла со спидометром
         gauge = GaugeView(this)
         gauge.accentColor = currentSkin.accent
+        gauge.styleKind = currentSkin.card
         oilChip = tv("Нет данных", 13, WHITE, true).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
             background = GradientDrawable().apply {
