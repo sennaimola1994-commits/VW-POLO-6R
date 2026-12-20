@@ -165,7 +165,7 @@ class MainActivity : AppCompatActivity() {
             )
             addView(
                 ImageView(this@MainActivity).apply { setImageResource(R.drawable.car_art); scaleType = ImageView.ScaleType.FIT_CENTER },
-                lp(0, dp(142), weight = 1f)
+                lp(0, dp(170), weight = 1f)
             )
         }.skin(currentSkin.card, 8, 3, 20f)
 
