@@ -274,10 +274,13 @@ class MainActivity : AppCompatActivity() {
                 addView(tv(if (selected) "✓" else "○", 22, skin.accent, true))
                 isClickable = true
                 setOnClickListener {
+                    val savedVoltage = lastVoltage
+                    val savedCoolant = lastCoolant
+                    val savedOil = lastOil
                     currentSkin = skin
                     getSharedPreferences("polo_obd", MODE_PRIVATE).edit().putString("skin", skin.name).apply()
                     mainView = buildMain()
-                    render(lastVoltage, lastCoolant, lastOil)
+                    render(savedVoltage, savedCoolant, savedOil)
                     setConn(if (connected) pillText.text.toString() else "Не подключено", connected)
                     dialog?.dismiss()
                     showMain()
