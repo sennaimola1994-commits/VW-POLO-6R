@@ -21,7 +21,15 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-enum class Kind { CARBON, METAL, DARK, ORANGE, GREEN }
+enum class Kind { CARBON, METAL, DARK, ORANGE, GREEN, BLUE, STEALTH, PURPLE }
+
+enum class AppSkin(val title: String, val accent: Int, val background: Int, val card: Kind) {
+    RED("Red Sport", 0xFFFF3B30.toInt(), 0xFF090A0D.toInt(), Kind.CARBON),
+    BLUE("Blue Tech", 0xFF19BFFF.toInt(), 0xFF050B13.toInt(), Kind.BLUE),
+    STEALTH("Stealth Black", 0xFFE6E9ED.toInt(), 0xFF080A0C.toInt(), Kind.STEALTH),
+    CARBON("Carbon Orange", 0xFFFFA323.toInt(), 0xFF0B0B0C.toInt(), Kind.ORANGE),
+    PURPLE("Purple Neon", 0xFFD34CFF.toInt(), 0xFF0A0712.toInt(), Kind.PURPLE)
+}
 
 /** Фон карточек и кнопок: карбон с красным свечением, металл, оранжевый градиент и т.д. */
 class SkinDrawable(
@@ -32,7 +40,7 @@ class SkinDrawable(
 ) : Drawable() {
 
     companion object {
-        fun glows(k: Kind) = k == Kind.CARBON || k == Kind.ORANGE || k == Kind.GREEN
+        fun glows(k: Kind) = k != Kind.METAL && k != Kind.DARK && k != Kind.STEALTH
     }
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -52,6 +60,9 @@ class SkinDrawable(
             Kind.CARBON -> 0xFFFF3B30.toInt()
             Kind.ORANGE -> 0xFFFF8A2B.toInt()
             Kind.GREEN -> 0xFF4ADE80.toInt()
+            Kind.BLUE -> 0xFF12BFFF.toInt()
+            Kind.PURPLE -> 0xFFD34CFF.toInt()
+            Kind.STEALTH -> 0xFF77818B.toInt()
             else -> 0
         }
         if (glows(kind)) {
@@ -67,12 +78,18 @@ class SkinDrawable(
         p.shader = when (kind) {
             Kind.METAL -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF353A40.toInt(), 0xFF1A1D21.toInt(), Shader.TileMode.CLAMP)
             Kind.ORANGE -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFFFFB066.toInt(), 0xFFFF8A2B.toInt(), Shader.TileMode.CLAMP)
+            Kind.BLUE -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF102B43.toInt(), 0xFF071521.toInt(), Shader.TileMode.CLAMP)
+            Kind.PURPLE -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF28103B.toInt(), 0xFF10091B.toInt(), Shader.TileMode.CLAMP)
+            Kind.STEALTH -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF22262B.toInt(), 0xFF101316.toInt(), Shader.TileMode.CLAMP)
             else -> null
         }
         if (p.shader == null) {
             p.color = when (kind) {
                 Kind.CARBON -> 0xFF12151A.toInt()
                 Kind.DARK -> 0xFF14171B.toInt()
+                Kind.BLUE -> 0xFF071521.toInt()
+                Kind.PURPLE -> 0xFF10091B.toInt()
+                Kind.STEALTH -> 0xFF15191D.toInt()
                 else -> 0xFF0F1A14.toInt()
             }
         }
@@ -93,6 +110,9 @@ class SkinDrawable(
             Kind.DARK -> 0xFF2A2F36.toInt()
             Kind.ORANGE -> 0xFFFFC48A.toInt()
             Kind.GREEN -> 0xFF2E8F5A.toInt()
+            Kind.BLUE -> 0xFF138AC4.toInt()
+            Kind.PURPLE -> 0xFF9235C2.toInt()
+            Kind.STEALTH -> 0xFF59616A.toInt()
         }
         c.drawRoundRect(r, rad, rad, p)
     }
@@ -105,6 +125,8 @@ class SkinDrawable(
 
 /** Спидометр температуры масла: серебристый обод, красное свечение, шкала 40–140 °C. */
 class GaugeView(ctx: Context) : View(ctx) {
+    var accentColor: Int = 0xFFFF3B30.toInt()
+        set(v) { field = v; invalidate() }
     var value: Int? = null
         set(v) { field = v; invalidate() }
 
@@ -142,7 +164,7 @@ class GaugeView(ctx: Context) : View(ctx) {
         // внешнее красное свечение
         p.style = Paint.Style.STROKE
         p.strokeWidth = 8f
-        p.color = 0xA0FF3B30.toInt()
+        p.color = (accentColor and 0x00FFFFFF) or 0xA0000000.toInt()
         p.maskFilter = BlurMaskFilter(6f * k, BlurMaskFilter.Blur.NORMAL)
         c.drawCircle(120f, 120f, 110f, p)
         p.maskFilter = null
@@ -159,7 +181,7 @@ class GaugeView(ctx: Context) : View(ctx) {
         // внутреннее красное кольцо
         p.style = Paint.Style.STROKE
         p.strokeWidth = 3f
-        p.color = 0xCCFF3B30.toInt()
+        p.color = accentColor
         p.maskFilter = BlurMaskFilter(3f * k, BlurMaskFilter.Blur.NORMAL)
         c.drawCircle(120f, 120f, 105f, p)
         p.maskFilter = null
@@ -184,7 +206,7 @@ class GaugeView(ctx: Context) : View(ctx) {
         // красная зона 120–140
         p.style = Paint.Style.STROKE
         p.strokeWidth = 6f
-        p.color = 0xFFFF2D2D.toInt()
+        p.color = accentColor
         c.drawArc(arcBox, 351f, 54f, false, p)
 
         // стрелка
@@ -198,7 +220,7 @@ class GaugeView(ctx: Context) : View(ctx) {
             c.drawLine(px(cv, 46f), py(cv, 46f), px(cv, 100f), py(cv, 100f), p)
             p.maskFilter = null
             p.strokeWidth = 2.5f
-            p.color = 0xFFFF3B30.toInt()
+            p.color = accentColor
             c.drawLine(px(cv, 46f), py(cv, 46f), px(cv, 100f), py(cv, 100f), p)
             p.strokeCap = Paint.Cap.BUTT
         }
@@ -229,6 +251,8 @@ class GaugeView(ctx: Context) : View(ctx) {
 
 /** Красная шкала с бегунком. fraction = null → только дорожка. */
 class BarView(ctx: Context) : View(ctx) {
+    var accentColor: Int = 0xFFFF5A3D.toInt()
+        set(v) { field = v; invalidate() }
     var fraction: Float? = null
         set(v) { field = v?.coerceIn(0f, 1f); invalidate() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -243,7 +267,7 @@ class BarView(ctx: Context) : View(ctx) {
         c.drawRoundRect(0f, y - h / 2, w, y + h / 2, h / 2, h / 2, p)
         val f = fraction ?: return
         val fw = max(w * f, h)
-        p.shader = LinearGradient(0f, 0f, fw, 0f, 0xFF8E1812.toInt(), 0xFFFF5A3D.toInt(), Shader.TileMode.CLAMP)
+        p.shader = LinearGradient(0f, 0f, fw, 0f, (accentColor and 0x00FFFFFF) or 0xFF000000.toInt(), accentColor, Shader.TileMode.CLAMP)
         c.drawRoundRect(0f, y - h / 2, fw, y + h / 2, h / 2, h / 2, p)
         p.shader = null
         p.color = 0xFFFFB27A.toInt()
