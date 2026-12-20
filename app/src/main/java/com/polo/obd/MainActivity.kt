@@ -100,7 +100,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun sensorCard(label: String, unit: String, lo: String, hi: String): Sensor {
         val value = tv("--", 40, WHITE, true)
-        val status = tv("", 14, RED_TEXT, true)
+        val status = tv("", 14, currentSkin.accent, true)
         val bar = BarView(this)
         val valueRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -173,7 +173,7 @@ class MainActivity : AppCompatActivity() {
         oilChip = tv("Нет данных", 13, WHITE, true).apply {
             setPadding(dp(12), dp(4), dp(12), dp(4))
             background = GradientDrawable().apply {
-                setColor(0xFF1A0F10.toInt()); setStroke(dp(1), RED); cornerRadius = dp(14).toFloat()
+                setColor(0xFF1A0F10.toInt()); setStroke(dp(1), currentSkin.accent); cornerRadius = dp(14).toFloat()
             }
         }
         val oilHead = LinearLayout(this).apply {
@@ -367,7 +367,12 @@ class MainActivity : AppCompatActivity() {
         val adapter: BluetoothAdapter? =
             (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter
         val devices = adapter?.bondedDevices?.toList() ?: emptyList()
-        if (picked == null || devices.none { it.address == picked?.address }) picked = devices.firstOrNull()
+        if (picked == null || devices.none { it.address == picked?.address }) {
+            picked = devices.firstOrNull { d ->
+                val n = (d.name ?: "").uppercase(Locale.ROOT)
+                n.contains("OBD") || n.contains("ELM") || n.contains("V-LINK") || n.contains("VLINK")
+            }
+        }
 
         val list = column()
         fun fill() {
