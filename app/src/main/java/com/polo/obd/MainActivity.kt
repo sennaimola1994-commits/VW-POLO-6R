@@ -126,7 +126,8 @@ class MainActivity : AppCompatActivity() {
     private fun buildMain(): View {
         // шапка: название и индикатор адаптера
         val titles = column().apply {
-            addView(tv("Главный экран", 20, WHITE, true))
+            addView(tv("Polo OBD", 22, WHITE, true))
+            addView(tv("VW Polo 6R · 1.6 TDI", 13, MUTED))
         }
         pillDot = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(MUTED) } }
         pillText = tv("Не подключено", 13, WHITE, true)
@@ -140,14 +141,15 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(titles, lp(0, WRAP_CONTENT, weight = 1f))
-            val skinButton = tv("⚙", 23, WHITE, true).apply {
+            val skinButton = tv("◇ СКИН", 13, currentSkin.accent, true).apply {
                 gravity = Gravity.CENTER
-                setPadding(dp(8), dp(3), dp(8), dp(3))
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = SkinDrawable(resources.displayMetrics.density, currentSkin.card, 22f, true)
                 isClickable = true
                 contentDescription = "Изменить скин"
                 setOnClickListener { showSkinChooser() }
             }
-            addView(skinButton, lp(dp(42), dp(42)))
+            addView(skinButton, lp(WRAP_CONTENT, WRAP_CONTENT))
         }
 
         errorText = tv("", 13, RED_TEXT).apply { visibility = View.GONE }
