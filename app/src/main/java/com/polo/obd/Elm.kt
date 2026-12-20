@@ -30,6 +30,8 @@ class Elm {
         send("ATE0")
         send("ATL0")
         send("ATS0")
+        send("ATH0")
+        send("ATAT1")
         send("ATSP0")
     }
 
@@ -54,24 +56,14 @@ class Elm {
         return sb.toString().replace("\r", " ").replace("\n", " ").trim()
     }
 
-    // После ATS0 пробелов в ответе нет: "410561", а не "41 05 61".
-    // Оставляем только «шестнадцатеричные» слова (отсекает SEARCHING..., NO DATA и т.п.)
-    // и склеиваем их в одну строку.
-    private fun hexPayload(resp: String): String =
-        resp.uppercase().split(" ")
-            .filter { w -> w.isNotEmpty() && w.all { it in '0'..'9' || it in 'A'..'F' } }
-            .joinToString("")
-
-    // Для запроса "01xx" ищет в ответе "41xx" и возвращает первый байт данных (A)
+    // ELM может вернуть "41 05 61", "410561" или добавить SEARCHING/CAN-заголовок.
+    // Ищем ответный маркер 41+PID, не отбрасывая полезные байты из смешанной строки.
     private fun dataByte(resp: String, pid: String): Int? {
-        val h = hexPayload(resp)
+        val compact = resp.uppercase().replace(Regex("[^0-9A-F]"), "")
         val key = "41$pid"
-        var i = 0
-        while (i + 6 <= h.length) {
-            if (h.substring(i, i + 4) == key) return h.substring(i + 4, i + 6).toIntOrNull(16)
-            i += 2
-        }
-        return null
+        val index = compact.indexOf(key)
+        if (index < 0 || index + 6 > compact.length) return null
+        return compact.substring(index + 4, index + 6).toIntOrNull(16)
     }
 
     // Напряжение, В (ATRV отвечает строкой вида "12.6V")
