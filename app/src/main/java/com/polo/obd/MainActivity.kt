@@ -551,10 +551,16 @@ class MainActivity : AppCompatActivity() {
                     refreshButton()
                     setConn(device.name ?: device.address, true)
                 }
+                var lastKeepAlive = System.currentTimeMillis()
                 while (id == session) {
                     val v = connection.voltageV()
                     val c = connection.coolantC()
                     val o = connection.oilC()
+                    // Car Scanner's configured keep-alive / connection-check PID is 0100.
+                    if (System.currentTimeMillis() - lastKeepAlive >= 10_000) {
+                        connection.send("0100")
+                        lastKeepAlive = System.currentTimeMillis()
+                    }
                     runOnUiThread { if (id == session) render(v, c, o) }
                     Thread.sleep(500)
                 }
