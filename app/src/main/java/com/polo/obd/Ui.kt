@@ -38,85 +38,103 @@ class SkinDrawable(
     private val radiusDp: Float = 20f,
     private val strong: Boolean = false
 ) : Drawable() {
-
     companion object {
         fun glows(k: Kind) = k != Kind.METAL && k != Kind.DARK && k != Kind.STEALTH
     }
-
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val carbon = BitmapShader(
-        Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).also { b ->
-            for (y in 0 until 4) for (x in 0 until 4)
-                b.setPixel(x, y, if ((x + y) % 4 < 2) 0x14FFFFFF else 0)
-        }, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT
-    )
-
+    private fun accent() = when (kind) {
+        Kind.CARBON -> 0xFFFF343D.toInt()
+        Kind.ORANGE -> 0xFFFFA323.toInt()
+        Kind.GREEN -> 0xFF22E58A.toInt()
+        Kind.BLUE -> 0xFF12BFFF.toInt()
+        Kind.PURPLE -> 0xFFD04BFF.toInt()
+        Kind.STEALTH -> 0xFF8A929B.toInt()
+        else -> 0xFF68727D.toInt()
+    }
     override fun draw(c: Canvas) {
-        val inset = if (glows(kind)) 6 * d else 0f
+        val inset = if (glows(kind)) 7f * d else 0f
         val r = RectF(bounds).apply { inset(inset, inset) }
         val rad = radiusDp * d
-
-        val glow = when (kind) {
-            Kind.CARBON -> 0xFFFF3B30.toInt()
-            Kind.ORANGE -> 0xFFFF8A2B.toInt()
-            Kind.GREEN -> 0xFF4ADE80.toInt()
-            Kind.BLUE -> 0xFF12BFFF.toInt()
-            Kind.PURPLE -> 0xFFD34CFF.toInt()
-            Kind.STEALTH -> 0xFF77818B.toInt()
-            else -> 0
-        }
+        val a = accent()
         if (glows(kind)) {
             p.style = Paint.Style.STROKE
-            for (i in 3 downTo 1) {
-                p.strokeWidth = (1.5f + i * 2.2f) * d
-                p.color = (glow and 0x00FFFFFF) or ((if (strong) 0x30 else 0x1C) shl 24)
-                c.drawRoundRect(r, rad, rad, p)
-            }
+            p.color = (a and 0x00FFFFFF) or ((if (strong) 0x48 else 0x25) shl 24)
+            p.strokeWidth = (if (strong) 9f else 6f) * d
+            p.maskFilter = BlurMaskFilter((if (strong) 11f else 7f) * d, BlurMaskFilter.Blur.NORMAL)
+            c.drawRoundRect(r, rad, rad, p)
+            p.maskFilter = null
         }
-
         p.style = Paint.Style.FILL
-        p.shader = when (kind) {
-            Kind.METAL -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF353A40.toInt(), 0xFF1A1D21.toInt(), Shader.TileMode.CLAMP)
-            Kind.ORANGE -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFFFFB066.toInt(), 0xFFFF8A2B.toInt(), Shader.TileMode.CLAMP)
-            Kind.BLUE -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF102B43.toInt(), 0xFF071521.toInt(), Shader.TileMode.CLAMP)
-            Kind.PURPLE -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF28103B.toInt(), 0xFF10091B.toInt(), Shader.TileMode.CLAMP)
-            Kind.STEALTH -> LinearGradient(0f, r.top, 0f, r.bottom, 0xFF22262B.toInt(), 0xFF101316.toInt(), Shader.TileMode.CLAMP)
-            else -> null
+        val top = when (kind) {
+            Kind.CARBON -> 0xFF202329.toInt()
+            Kind.BLUE -> 0xFF102C48.toInt()
+            Kind.ORANGE -> 0xFF332316.toInt()
+            Kind.PURPLE -> 0xFF28133B.toInt()
+            Kind.GREEN -> 0xFF102B24.toInt()
+            Kind.STEALTH -> 0xFF252A30.toInt()
+            Kind.METAL -> 0xFF3B4148.toInt()
+            else -> 0xFF171B20.toInt()
         }
-        if (p.shader == null) {
-            p.color = when (kind) {
-                Kind.CARBON -> 0xFF12151A.toInt()
-                Kind.DARK -> 0xFF14171B.toInt()
-                Kind.BLUE -> 0xFF071521.toInt()
-                Kind.PURPLE -> 0xFF10091B.toInt()
-                Kind.STEALTH -> 0xFF15191D.toInt()
-                else -> 0xFF0F1A14.toInt()
-            }
+        val bottom = when (kind) {
+            Kind.CARBON -> 0xFF080A0D.toInt()
+            Kind.BLUE -> 0xFF050D18.toInt()
+            Kind.ORANGE -> 0xFF100D0A.toInt()
+            Kind.PURPLE -> 0xFF0B0712.toInt()
+            Kind.GREEN -> 0xFF07130F.toInt()
+            Kind.STEALTH -> 0xFF101316.toInt()
+            Kind.METAL -> 0xFF171A1E.toInt()
+            else -> 0xFF0C1015.toInt()
         }
+        p.shader = LinearGradient(r.left, r.top, r.right, r.bottom, top, bottom, Shader.TileMode.CLAMP)
         c.drawRoundRect(r, rad, rad, p)
         p.shader = null
 
-        if (kind == Kind.CARBON) {
-            p.shader = carbon
-            c.drawRoundRect(r, rad, rad, p)
+        // Subtle brushed-metal / carbon texture, clipped to the panel.
+        c.save()
+        val clip = Path().apply { addRoundRect(r, rad, rad, Path.Direction.CW) }
+        c.clipPath(clip)
+        if (kind == Kind.CARBON || kind == Kind.METAL || kind == Kind.STEALTH) {
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 0.7f * d
+            p.color = 0x12FFFFFF
+            var y = r.top
+            while (y < r.bottom) {
+                c.drawLine(r.left, y, r.right, y - (r.right-r.left)*0.10f, p)
+                y += 5f*d
+            }
+        } else {
+            p.style = Paint.Style.FILL
+            p.shader = RadialGradient(r.right, r.top, r.width()*0.9f,
+                intArrayOf((a and 0x00FFFFFF) or 0x2A000000, 0x00000000), null, Shader.TileMode.CLAMP)
+            c.drawRect(r, p)
             p.shader = null
         }
+        // Thin upper glass reflection.
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1f*d
+        p.color = 0x35FFFFFF
+        c.drawRoundRect(RectF(r.left+1*d,r.top+1*d,r.right-1*d,r.bottom-1*d),rad,rad,p)
+        c.restore()
 
         p.style = Paint.Style.STROKE
-        p.strokeWidth = (if (strong) 2f else 1f) * d
+        p.strokeWidth = (if (strong) 1.8f else 1f) * d
         p.color = when (kind) {
-            Kind.CARBON -> if (strong) 0xFFFF3B30.toInt() else 0x99FF3B30.toInt()
-            Kind.METAL -> 0xFF4A5058.toInt()
-            Kind.DARK -> 0xFF2A2F36.toInt()
-            Kind.ORANGE -> 0xFFFFC48A.toInt()
-            Kind.GREEN -> 0xFF2E8F5A.toInt()
-            Kind.BLUE -> 0xFF138AC4.toInt()
-            Kind.PURPLE -> 0xFF9235C2.toInt()
+            Kind.CARBON -> 0xFFFF5158.toInt()
+            Kind.ORANGE -> 0xFFFFB94F.toInt()
+            Kind.GREEN -> 0xFF19D987.toInt()
+            Kind.BLUE -> 0xFF1AADEB.toInt()
+            Kind.PURPLE -> 0xFFB44BEB.toInt()
             Kind.STEALTH -> 0xFF59616A.toInt()
+            Kind.METAL -> 0xFF525B64.toInt()
+            else -> 0xFF2A3038.toInt()
         }
         c.drawRoundRect(r, rad, rad, p)
+        if (glows(kind)) {
+            p.strokeWidth = 0.7f*d
+            p.color = 0x70FFFFFF
+            c.drawRoundRect(RectF(r.left+3*d,r.top+3*d,r.right-3*d,r.bottom-3*d),rad-2*d,rad-2*d,p)
+        }
     }
-
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(cf: ColorFilter?) {}
     @Deprecated("Deprecated in Java")
