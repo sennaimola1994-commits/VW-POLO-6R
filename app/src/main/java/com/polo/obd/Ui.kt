@@ -21,12 +21,12 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 
-enum class Kind { CARBON, METAL, DARK, ORANGE, GREEN, BLUE, STEALTH, PURPLE }
+enum class Kind { CARBON, METAL, DARK, ORANGE, GREEN, BLUE, CYAN, STEALTH, PURPLE }
 
 enum class AppSkin(val title: String, val accent: Int, val background: Int, val card: Kind) {
     RED("Красный спорт", 0xFFFF3B30.toInt(), 0xFF090A0D.toInt(), Kind.CARBON),
     BLUE("Синий Volkswagen", 0xFF16BFFF.toInt(), 0xFF050B13.toInt(), Kind.BLUE),
-    CYAN("Ледяной голубой", 0xFF00C8FF.toInt(), 0xFF040B12.toInt(), Kind.BLUE),
+    CYAN("Ледяной голубой", 0xFF00C8FF.toInt(), 0xFF040B12.toInt(), Kind.CYAN),
     CARBON("Янтарный карбон", 0xFFFFA323.toInt(), 0xFF0B0B0C.toInt(), Kind.ORANGE),
     PURPLE("Фиолетовый неон", 0xFFD34CFF.toInt(), 0xFF0A0712.toInt(), Kind.PURPLE)
 }
@@ -47,6 +47,7 @@ class SkinDrawable(
         Kind.ORANGE -> 0xFFFFA323.toInt()
         Kind.GREEN -> 0xFF22E58A.toInt()
         Kind.BLUE -> 0xFF12BFFF.toInt()
+        Kind.CYAN -> 0xFF00E5FF.toInt()
         Kind.PURPLE -> 0xFFD04BFF.toInt()
         Kind.STEALTH -> 0xFF8A929B.toInt()
         else -> 0xFF68727D.toInt()
@@ -68,6 +69,7 @@ class SkinDrawable(
         val top = when (kind) {
             Kind.CARBON -> 0xFF202329.toInt()
             Kind.BLUE -> 0xFF102C48.toInt()
+            Kind.CYAN -> 0xFF0B3540.toInt()
             Kind.ORANGE -> 0xFF332316.toInt()
             Kind.PURPLE -> 0xFF28133B.toInt()
             Kind.GREEN -> 0xFF102B24.toInt()
@@ -78,6 +80,7 @@ class SkinDrawable(
         val bottom = when (kind) {
             Kind.CARBON -> 0xFF080A0D.toInt()
             Kind.BLUE -> 0xFF050D18.toInt()
+            Kind.CYAN -> 0xFF041016.toInt()
             Kind.ORANGE -> 0xFF100D0A.toInt()
             Kind.PURPLE -> 0xFF0B0712.toInt()
             Kind.GREEN -> 0xFF07130F.toInt()
@@ -123,6 +126,7 @@ class SkinDrawable(
             Kind.ORANGE -> 0xFFFFB94F.toInt()
             Kind.GREEN -> 0xFF19D987.toInt()
             Kind.BLUE -> 0xFF1AADEB.toInt()
+            Kind.CYAN -> 0xFF00DDF5.toInt()
             Kind.PURPLE -> 0xFFB44BEB.toInt()
             Kind.STEALTH -> 0xFF59616A.toInt()
             Kind.METAL -> 0xFF525B64.toInt()
