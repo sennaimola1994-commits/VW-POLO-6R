@@ -301,8 +301,12 @@ class MainActivity : AppCompatActivity() {
         dialog?.show()
     }
 
+    @SuppressLint("MissingPermission")
     private fun showMain() {
         inChooser = false
+        discoveryReceiver?.let { runCatching { unregisterReceiver(it) } }
+        discoveryReceiver = null
+        (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter?.cancelDiscovery()
         setContentView(mainView)
     }
 
@@ -460,7 +464,8 @@ class MainActivity : AppCompatActivity() {
                         if (device != null) {
                             found[device.address] = device
                             val n = (device.name ?: "").uppercase(Locale.ROOT)
-                            if (picked == null && (n.contains("V-LINK") || n.contains("VLINK") || n.contains("OBD") || n.contains("ELM"))) picked = device
+                            if (n.contains("V-LINK") || n.contains("VLINK")) picked = device
+                            else if (picked == null && (n.contains("OBD") || n.contains("ELM"))) picked = device
                             fill()
                         }
                     }
@@ -511,8 +516,8 @@ class MainActivity : AppCompatActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 1) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) showChooser()
-            else setError("Для поиска адаптера ELM327 нужно разрешение Bluetooth.")
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) showChooser()
+            else setError("Разреши Bluetooth и поиск устройств поблизости, чтобы найти V-LINK.")
         }
     }
 
