@@ -301,12 +301,25 @@ class MainActivity : AppCompatActivity() {
         dialog?.show()
     }
 
+    // The dashboard must be usable before the user grants Nearby devices permission.
+    // cancelDiscovery() is protected by BLUETOOTH_SCAN on Android 12+.
+    private fun cancelDiscoveryIfAllowed() {
+        if (Build.VERSION.SDK_INT >= 31 &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter?.cancelDiscovery()
+        } catch (_: SecurityException) {
+            // Permission may have been revoked while the activity was running.
+        }
+    }
+
     @SuppressLint("MissingPermission")
     private fun showMain() {
         inChooser = false
         discoveryReceiver?.let { runCatching { unregisterReceiver(it) } }
         discoveryReceiver = null
-        (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter?.cancelDiscovery()
+        cancelDiscoveryIfAllowed()
         setContentView(mainView)
     }
 
@@ -590,7 +603,7 @@ class MainActivity : AppCompatActivity() {
         session++
         discoveryReceiver?.let { runCatching { unregisterReceiver(it) } }
         discoveryReceiver = null
-        (getSystemService(BLUETOOTH_SERVICE) as BluetoothManager).adapter?.cancelDiscovery()
+        cancelDiscoveryIfAllowed()
         elm.close()
         super.onDestroy()
     }
